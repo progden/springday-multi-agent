@@ -1,0 +1,452 @@
+{
+  "version": "7",
+  "lastUpdated": "2026-03-22T00:06:00Z",
+  "projectName": "CRM System",
+  "boundedContexts": [
+    {
+      "id": "sales",
+      "name": "Sales Context",
+      "ubiquitousLanguage": [
+        "Account: 客戶組織/公司，CRM 的核心聚合點",
+        "Contact: 隸屬於 Account 的真實聯絡人",
+        "Default Contact: Account 指定的主要聯絡人",
+        "Opportunity: 銷售機會，從 Prospect 到 Closure 的完整生命週期",
+        "Stage: 銷售機會的當前階段（Prospect, Qualification, Proposal, Negotiation, ClosedWon, ClosedLost）",
+        "Activity: 與客戶的一次溝通互動（電話、Email、會議、拜訪）",
+        "Touchpoint: 與客戶的接觸點，等同於 Activity",
+        "Closure: 銷售機會的結案，分為 Won（成交）和 Lost（失敗）",
+        "Owner: 負責某 Account 或 Opportunity 的業務人員（SalesRep），必須是有效的 User",
+        "Repository: Aggregate 的持久化介面，隔離領域邏輯與儲存實作（In-memory / PostgreSQL）",
+        "Seed Data: 系統啟動時可選載入的初始範例資料，涵蓋 Account、Contact、Opportunity、Activity",
+        "performedBy: Activity 的執行者，即對此接觸負責的業務人員，兼具 Owner 語意"
+      ],
+      "aggregates": [
+        {
+          "id": "account",
+          "name": "Account",
+          "isRoot": true,
+          "description": "客戶組織 Aggregate，包含聯絡人管理與預設聯絡人指定。Account 是 CRM 的核心聚合點，Activity 和 Opportunity 都以 Account 為歸屬。透過 IAccountRepository 持久化。",
+          "entities": [
+            {
+              "id": "account_entity",
+              "name": "Account",
+              "attributes": [
+                { "name": "id", "type": "UUID", "isRequired": true },
+                { "name": "name", "type": "String", "isRequired": true },
+                { "name": "industry", "type": "String", "isRequired": false },
+                { "name": "companySize", "type": "String", "isRequired": false },
+                { "name": "defaultContactId", "type": "UUID", "isRequired": false },
+                { "name": "ownerId", "type": "UUID", "isRequired": true },
+                { "name": "createdAt", "type": "DateTime", "isRequired": true },
+                { "name": "updatedAt", "type": "DateTime", "isRequired": true }
+              ]
+            },
+            {
+              "id": "contact",
+              "name": "Contact",
+              "attributes": [
+                { "name": "id", "type": "UUID", "isRequired": true },
+                { "name": "name", "type": "String", "isRequired": true },
+                { "name": "jobTitle", "type": "String", "isRequired": false },
+                { "name": "email", "type": "String", "isRequired": false },
+                { "name": "phone", "type": "String", "isRequired": false }
+              ]
+            }
+          ],
+          "valueObjects": [
+            {
+              "id": "address",
+              "name": "Address",
+              "attributes": [
+                { "name": "street", "type": "String", "isRequired": false },
+                { "name": "city", "type": "String", "isRequired": false },
+                { "name": "state", "type": "String", "isRequired": false },
+                { "name": "country", "type": "String", "isRequired": false },
+                { "name": "postalCode", "type": "String", "isRequired": false }
+              ]
+            }
+          ],
+          "invariants": [
+            "Account 必須有名稱（name）",
+            "Account 必須有 ownerId，且 ownerId 必須對應一個啟用的 User",
+            "Default Contact 必須是該 Account 底下的 Contact",
+            "同一 Account 最多只能有一個 Default Contact"
+          ]
+        },
+        {
+          "id": "opportunity",
+          "name": "Opportunity",
+          "isRoot": true,
+          "description": "銷售機會 Aggregate，擁有獨立的生命週期狀態機（Prospect → Qualification → Proposal → Negotiation → ClosedWon/ClosedLost）。accountId 為選填（允許尚未關聯 Account 的機會），ownerId 為必填。透過 IOpportunityRepository 持久化。",
+          "entities": [
+            {
+              "id": "opportunity_entity",
+              "name": "Opportunity",
+              "attributes": [
+                { "name": "id", "type": "UUID", "isRequired": true },
+                { "name": "title", "type": "String", "isRequired": true },
+                { "name": "accountId", "type": "UUID", "isRequired": false },
+                { "name": "contactId", "type": "UUID", "isRequired": false },
+                { "name": "ownerId", "type": "UUID", "isRequired": true },
+                { "name": "stage", "type": "OpportunityStage", "isRequired": true },
+                { "name": "amount", "type": "Decimal", "isRequired": false },
+                { "name": "expectedCloseDate", "type": "Date", "isRequired": false },
+                { "name": "closedAt", "type": "DateTime", "isRequired": false },
+                { "name": "closeReason", "type": "String", "isRequired": false },
+                { "name": "createdBy", "type": "UUID", "isRequired": true },
+                { "name": "createdAt", "type": "DateTime", "isRequired": true },
+                { "name": "updatedAt", "type": "DateTime", "isRequired": true }
+              ]
+            }
+          ],
+          "valueObjects": [
+            {
+              "id": "opportunity_stage",
+              "name": "OpportunityStage",
+              "attributes": [
+                { "name": "value", "type": "Enum(Prospect, Qualification, Proposal, Negotiation, ClosedWon, ClosedLost)", "isRequired": true }
+              ]
+            }
+          ],
+          "invariants": [
+            "Opportunity 必須有 title",
+            "Opportunity.accountId 為選填，允許尚未關聯 Account 的銷售機會",
+            "Opportunity 必須有 ownerId（負責業務），且 ownerId 必須對應一個啟用的 User",
+            "Opportunity 建立時，若建立者（createdBy）具有 SalesRep 角色，則 ownerId 預設為 createdBy；若建立者不具有 SalesRep 角色（如 Admin），則 ownerId 為必填且必須明確指定一位 SalesRep",
+            "Stage 轉換必須遵循有效路徑：Prospect → Qualification → Proposal → Negotiation → ClosedWon/ClosedLost",
+            "ClosedWon 和 ClosedLost 是終態，不可逆轉",
+            "進入 ClosedWon 或 ClosedLost 時必須填入 closedAt"
+          ]
+        },
+        {
+          "id": "activity",
+          "name": "Activity",
+          "isRoot": true,
+          "description": "客戶接洽活動 Aggregate，記錄與客戶的每一次溝通互動。透過 accountId 歸屬 Account，可選擇性關聯 Contact 和 Opportunity。獨立 Aggregate 以支援跨 Account 查詢。透過 IActivityRepository 持久化。",
+          "entities": [
+            {
+              "id": "activity_entity",
+              "name": "Activity",
+              "attributes": [
+                { "name": "id", "type": "UUID", "isRequired": true },
+                { "name": "type", "type": "ActivityType", "isRequired": true },
+                { "name": "subject", "type": "String", "isRequired": true },
+                { "name": "description", "type": "String", "isRequired": false },
+                { "name": "accountId", "type": "UUID", "isRequired": true },
+                { "name": "contactId", "type": "UUID", "isRequired": false },
+                { "name": "opportunityId", "type": "UUID", "isRequired": false },
+                { "name": "performedBy", "type": "UUID", "isRequired": true },
+                { "name": "performedAt", "type": "DateTime", "isRequired": true },
+                { "name": "createdAt", "type": "DateTime", "isRequired": true }
+              ]
+            }
+          ],
+          "valueObjects": [
+            {
+              "id": "activity_type",
+              "name": "ActivityType",
+              "attributes": [
+                { "name": "value", "type": "Enum(Call, Email, Meeting, Visit)", "isRequired": true }
+              ]
+            }
+          ],
+          "invariants": [
+            "Activity 必須歸屬於一個 Account（accountId 必填）",
+            "Activity 必須有 type 和 subject",
+            "performedBy 必須是有效的 User，兼具此 Activity 的 Owner 語意（不需獨立 ownerId）",
+            "performedAt 不可為未來時間"
+          ]
+        }
+      ],
+      "domainEvents": [
+        {
+          "id": "account_created",
+          "name": "AccountCreated",
+          "description": "新 Account 建立時觸發",
+          "payload": { "accountId": "UUID", "name": "String", "ownerId": "UUID" },
+          "triggeredBy": "account"
+        },
+        {
+          "id": "account_updated",
+          "name": "AccountUpdated",
+          "description": "Account 基本資料更新時觸發",
+          "payload": { "accountId": "UUID", "changedFields": "String[]" },
+          "triggeredBy": "account"
+        },
+        {
+          "id": "contact_added",
+          "name": "ContactAdded",
+          "description": "新聯絡人加入 Account 時觸發",
+          "payload": { "accountId": "UUID", "contactId": "UUID", "name": "String" },
+          "triggeredBy": "account"
+        },
+        {
+          "id": "contact_updated",
+          "name": "ContactUpdated",
+          "description": "聯絡人資料更新時觸發",
+          "payload": { "accountId": "UUID", "contactId": "UUID" },
+          "triggeredBy": "account"
+        },
+        {
+          "id": "contact_removed",
+          "name": "ContactRemoved",
+          "description": "聯絡人從 Account 移除時觸發",
+          "payload": { "accountId": "UUID", "contactId": "UUID" },
+          "triggeredBy": "account"
+        },
+        {
+          "id": "default_contact_assigned",
+          "name": "DefaultContactAssigned",
+          "description": "Account 指定或變更預設聯絡人時觸發",
+          "payload": { "accountId": "UUID", "contactId": "UUID", "previousContactId": "UUID" },
+          "triggeredBy": "account"
+        },
+        {
+          "id": "account_owner_changed",
+          "name": "AccountOwnerChanged",
+          "description": "Account 負責人（Owner）變更時觸發",
+          "payload": { "accountId": "UUID", "previousOwnerId": "UUID", "newOwnerId": "UUID", "changedAt": "DateTime" },
+          "triggeredBy": "account"
+        },
+        {
+          "id": "opportunity_created",
+          "name": "OpportunityCreated",
+          "description": "新銷售機會建立時觸發",
+          "payload": { "opportunityId": "UUID", "accountId": "UUID", "title": "String", "stage": "String" },
+          "triggeredBy": "opportunity"
+        },
+        {
+          "id": "opportunity_stage_changed",
+          "name": "OpportunityStageChanged",
+          "description": "銷售機會階段變更時觸發",
+          "payload": { "opportunityId": "UUID", "previousStage": "String", "newStage": "String", "changedAt": "DateTime" },
+          "triggeredBy": "opportunity"
+        },
+        {
+          "id": "opportunity_closed",
+          "name": "OpportunityClosed",
+          "description": "銷售機會結案（Won 或 Lost）時觸發",
+          "payload": { "opportunityId": "UUID", "accountId": "UUID", "outcome": "ClosedWon|ClosedLost", "closedAt": "DateTime", "amount": "Decimal" },
+          "triggeredBy": "opportunity"
+        },
+        {
+          "id": "opportunity_owner_changed",
+          "name": "OpportunityOwnerChanged",
+          "description": "Opportunity 負責人（Owner）變更時觸發",
+          "payload": { "opportunityId": "UUID", "previousOwnerId": "UUID", "newOwnerId": "UUID", "changedAt": "DateTime" },
+          "triggeredBy": "opportunity"
+        },
+        {
+          "id": "activity_logged",
+          "name": "ActivityLogged",
+          "description": "新活動記錄建立時觸發",
+          "payload": { "activityId": "UUID", "accountId": "UUID", "type": "String", "performedBy": "UUID", "performedAt": "DateTime" },
+          "triggeredBy": "activity"
+        }
+      ],
+      "contextRelations": [
+        {
+          "targetContextId": "identity",
+          "relationType": "upstream-downstream",
+          "description": "Sales Context 依賴 Identity Context 取得 User 資訊（ownerId、performedBy）。Identity 是上游，Sales 是下游。"
+        },
+        {
+          "targetContextId": "reporting",
+          "relationType": "publisher-subscriber",
+          "description": "Sales Context 發布 Domain Events，Reporting Context 訂閱事件建立讀模型投影。"
+        }
+      ]
+    },
+    {
+      "id": "identity",
+      "name": "Identity Context",
+      "ubiquitousLanguage": [
+        "User: CRM 系統的內部使用者（業務人員、管理員等）",
+        "Activation Status: 使用者的啟用/停用狀態",
+        "Role: 使用者角色（Admin, SalesRep, Manager）",
+        "SalesRep: 業務人員角色，可被指派為 Account 和 Opportunity 的負責人（Owner）",
+        "Repository: Aggregate 的持久化介面，隔離領域邏輯與儲存實作（In-memory / PostgreSQL）",
+        "Seed Data: 系統啟動時依設定載入的初始範例資料，由 SEED_DATA_ENABLED 環境變數控制"
+      ],
+      "aggregates": [
+        {
+          "id": "user",
+          "name": "User",
+          "isRoot": true,
+          "description": "系統使用者 Aggregate，管理使用者帳號、角色與啟用狀態。SalesRep 和 Manager 角色的 User 可作為 Account/Opportunity 的負責人（Owner）。透過 IUserRepository 持久化。",
+          "entities": [
+            {
+              "id": "user_entity",
+              "name": "User",
+              "attributes": [
+                { "name": "id", "type": "UUID", "isRequired": true },
+                { "name": "username", "type": "String", "isRequired": true },
+                { "name": "email", "type": "String", "isRequired": true },
+                { "name": "fullName", "type": "String", "isRequired": true },
+                { "name": "role", "type": "UserRole", "isRequired": true },
+                { "name": "isActive", "type": "Boolean", "isRequired": true },
+                { "name": "activatedAt", "type": "DateTime", "isRequired": false },
+                { "name": "deactivatedAt", "type": "DateTime", "isRequired": false },
+                { "name": "createdAt", "type": "DateTime", "isRequired": true },
+                { "name": "updatedAt", "type": "DateTime", "isRequired": true }
+              ]
+            }
+          ],
+          "valueObjects": [
+            {
+              "id": "user_role",
+              "name": "UserRole",
+              "attributes": [
+                { "name": "value", "type": "Enum(Admin, SalesRep, Manager)", "isRequired": true }
+              ]
+            }
+          ],
+          "invariants": [
+            "Username 必須唯一",
+            "Email 必須唯一",
+            "停用的 User 不可執行系統操作",
+            "Role 必須是有效的角色值",
+            "User 停用（deactivate）前，系統必須確認該 User 名下無任何 active Account（ownerId）或 active Opportunity（ownerId）；若有，必須先完成 Owner 轉移，否則系統阻擋停用"
+          ]
+        }
+      ],
+      "domainEvents": [
+        {
+          "id": "user_created",
+          "name": "UserCreated",
+          "description": "新使用者建立時觸發",
+          "payload": { "userId": "UUID", "username": "String", "role": "String" },
+          "triggeredBy": "user"
+        },
+        {
+          "id": "user_activated",
+          "name": "UserActivated",
+          "description": "使用者啟用時觸發",
+          "payload": { "userId": "UUID", "activatedAt": "DateTime" },
+          "triggeredBy": "user"
+        },
+        {
+          "id": "user_deactivated",
+          "name": "UserDeactivated",
+          "description": "使用者停用時觸發",
+          "payload": { "userId": "UUID", "deactivatedAt": "DateTime" },
+          "triggeredBy": "user"
+        },
+        {
+          "id": "user_role_changed",
+          "name": "UserRoleChanged",
+          "description": "使用者角色變更時觸發",
+          "payload": { "userId": "UUID", "previousRole": "String", "newRole": "String" },
+          "triggeredBy": "user"
+        },
+        {
+          "id": "user_deactivation_blocked",
+          "name": "UserDeactivationBlocked",
+          "description": "試圖停用仍有 Owner 關係（Account 或 Opportunity）的 User 時觸發，阻擋停用操作",
+          "payload": { "userId": "UUID", "ownedAccountIds": "UUID[]", "ownedOpportunityIds": "UUID[]", "blockedAt": "DateTime" },
+          "triggeredBy": "user"
+        },
+        {
+          "id": "owner_transfer_completed",
+          "name": "OwnerTransferCompleted",
+          "description": "Account 或 Opportunity 完成 Owner 轉移後觸發",
+          "payload": { "entityType": "Account|Opportunity", "entityId": "UUID", "fromUserId": "UUID", "toUserId": "UUID", "transferredAt": "DateTime" },
+          "triggeredBy": "user"
+        }
+      ],
+      "contextRelations": [
+        {
+          "targetContextId": "sales",
+          "relationType": "upstream-downstream",
+          "description": "Identity Context 作為上游提供 User 資訊給 Sales Context。"
+        }
+      ]
+    },
+    {
+      "id": "reporting",
+      "name": "Reporting Context",
+      "ubiquitousLanguage": [
+        "Activity Report: 跨所有 Account 的活動歷史報表，支援篩選",
+        "Account Timeline: 以單一 Account 為視角的時間軸，整合 Opportunity 與 Activity 事件",
+        "Query Service: 跨領域資料聚合的查詢服務，由 req-006 報表管理需求驅動，負責整合 Opportunity 和 Activity 資料提供報表視圖",
+        "Read Model: Reporting Context 維護的事件驅動資料投影，供 Query Service 查詢使用"
+      ],
+      "aggregates": [
+        {
+          "id": "activity_report",
+          "name": "ActivityReport",
+          "isRoot": true,
+          "description": "活動報表讀模型，跨所有 Account 聚合活動歷史。為唯讀投影，資料來源為 Sales Context 的 ActivityLogged 事件。由 Query Service 支撐跨領域聚合查詢。透過 IActivityReportRepository 查詢（唯讀）。",
+          "entities": [
+            {
+              "id": "activity_report_entry",
+              "name": "ActivityReportEntry",
+              "attributes": [
+                { "name": "activityId", "type": "UUID", "isRequired": true },
+                { "name": "accountName", "type": "String", "isRequired": true },
+                { "name": "activityType", "type": "String", "isRequired": true },
+                { "name": "subject", "type": "String", "isRequired": true },
+                { "name": "performedByName", "type": "String", "isRequired": true },
+                { "name": "performedAt", "type": "DateTime", "isRequired": true }
+              ]
+            }
+          ],
+          "valueObjects": [],
+          "invariants": [
+            "唯讀模型，不可直接修改資料"
+          ]
+        },
+        {
+          "id": "account_timeline",
+          "name": "AccountTimeline",
+          "isRoot": true,
+          "description": "Account 時間軸讀模型，以單一 Account 為視角呈現 Opportunity 與 Activity 事件的時間序列。由 Query Service 整合 Opportunity 和 Activity 事件，以 occurredAt 排序。資料來源為 Sales Context 的多個 Domain Events。透過 IAccountTimelineRepository 查詢（唯讀）。",
+          "entities": [
+            {
+              "id": "timeline_event",
+              "name": "TimelineEvent",
+              "attributes": [
+                { "name": "eventId", "type": "UUID", "isRequired": true },
+                { "name": "accountId", "type": "UUID", "isRequired": true },
+                { "name": "eventType", "type": "String", "isRequired": true },
+                { "name": "title", "type": "String", "isRequired": true },
+                { "name": "description", "type": "String", "isRequired": false },
+                { "name": "occurredAt", "type": "DateTime", "isRequired": true },
+                { "name": "sourceId", "type": "UUID", "isRequired": true },
+                { "name": "sourceType", "type": "String", "isRequired": true }
+              ]
+            }
+          ],
+          "valueObjects": [],
+          "invariants": [
+            "唯讀模型，不可直接修改資料",
+            "事件必須按時間排序呈現"
+          ]
+        }
+      ],
+      "domainEvents": [],
+      "contextRelations": [
+        {
+          "targetContextId": "sales",
+          "relationType": "publisher-subscriber",
+          "description": "Reporting Context 訂閱 Sales Context 的 Domain Events 來建立讀模型投影。"
+        }
+      ]
+    }
+  ],
+  "_meta": {
+    "simple_design_warnings": [
+      "Sales Context 有 3 個 Aggregates，在 ≤5 的限制內",
+      "Contact 設計為 Account Aggregate 內的 Entity，而非獨立 Aggregate，符合 Simple Design 守則",
+      "Reporting Context 的 Aggregates 為唯讀投影（Read Model），非傳統 Aggregate"
+    ],
+    "total_aggregates": 6,
+    "total_domain_events": 18,
+    "architecture_notes": [
+      "Repository Pattern 為強制架構要求：每個 Aggregate Root 對應一個 Repository Interface",
+      "提供兩種 Repository 實作：InMemoryXxxRepository（開發/測試）和 PostgresXxxRepository（生產）",
+      "透過設定（環境變數）切換實作，不需修改 Domain Model",
+      "Seed Data 依賴順序：User → Account（需 ownerId）→ Contact → Opportunity → Activity"
+    ]
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "lastId": 8,
+  "totalCount": 8,
+  "requirements": [
+    {
+      "id": "req-001",
+      "title": "CRM 系統 — 銷售機會管理",
+      "timestamp": "2026-03-22T00:00:00Z",
+      "status": "active",
+      "priority": "未指定",
+      "decisions": {
+        "Q1_Lead_vs_Opportunity": "同一實體，統一稱 Opportunity",
+        "Q2_Opportunity_Account_required": "accountId 為選填（Opportunity 可不關聯 Account）"
+      }
+    },
+    {
+      "id": "req-002",
+      "title": "CRM 系統 — 客戶接洽活動管理",
+      "timestamp": "2026-03-22T00:00:00Z",
+      "status": "active",
+      "priority": "未指定"
+    },
+    {
+      "id": "req-003",
+      "title": "CRM 系統 — Account 管理",
+      "timestamp": "2026-03-22T00:00:00Z",
+      "status": "active",
+      "priority": "未指定",
+      "decisions": {
+        "Q3_DefaultContact_ownership": "由 Account 管理（Account.defaultContactId）",
+        "Q4_Owner_required": "Account.ownerId 為必填，Owner = 業務人員（SalesRep）"
+      }
+    },
+    {
+      "id": "req-004",
+      "title": "CRM 系統 — 聯絡人管理",
+      "timestamp": "2026-03-22T00:00:00Z",
+      "status": "active",
+      "priority": "未指定"
+    },
+    {
+      "id": "req-005",
+      "title": "CRM 系統 — 使用者管理",
+      "timestamp": "2026-03-22T00:00:00Z",
+      "status": "active",
+      "priority": "未指定"
+    },
+    {
+      "id": "req-006",
+      "title": "CRM 系統 — 報表管理",
+      "timestamp": "2026-03-22T00:00:00Z",
+      "status": "active",
+      "priority": "未指定",
+      "decisions": {
+        "Q5_Timeline_time_field": "Opportunity 事件用 changedAt（階段變更時間），Activity 用 performedAt（活動發生時間）"
+      }
+    },
+    {
+      "id": "req-007",
+      "title": "CRM 系統 — 業務人員（負責人）管理",
+      "timestamp": "2026-03-22T00:01:00Z",
+      "status": "active",
+      "priority": "未指定",
+      "decisions": {
+        "Q7_Opportunity_ownerId": "必填；預設為建立者（若建立者是 SalesRep）；若建立者不是 SalesRep 則必須明確選擇一位 SalesRep",
+        "Q8_Activity_owner": "performedBy 已足夠，Activity 不需要獨立的 ownerId",
+        "Q9_Deactivation_rule": "A — 停用前系統強制要求先轉移所有 Account/Opportunity 的 Owner，否則阻擋停用操作"
+      }
+    },
+    {
+      "id": "req-008",
+      "title": "CRM 系統 — 非功能性需求（API、Docker、Repository、Seed Data）",
+      "timestamp": "2026-03-22T00:02:00Z",
+      "status": "active",
+      "priority": "未指定"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "req-001": {
+    "testCaseFile": "tc-req-001.md",
+    "testCaseCount": 10,
+    "happyPaths": 3,
+    "edgeCases": 3,
+    "negativeCases": 2,
+    "q7Supplement": 3,
+    "automatable": 9,
+    "manualOnly": 1
+  },
+  "req-002": {
+    "testCaseFile": "tc-req-002.md",
+    "testCaseCount": 7,
+    "happyPaths": 2,
+    "edgeCases": 3,
+    "negativeCases": 2,
+    "automatable": 7,
+    "manualOnly": 0
+  },
+  "req-003": {
+    "testCaseFile": "tc-req-003.md",
+    "testCaseCount": 7,
+    "happyPaths": 2,
+    "edgeCases": 3,
+    "negativeCases": 2,
+    "automatable": 7,
+    "manualOnly": 0
+  },
+  "req-004": {
+    "testCaseFile": "tc-req-004.md",
+    "testCaseCount": 7,
+    "happyPaths": 2,
+    "edgeCases": 3,
+    "negativeCases": 2,
+    "automatable": 6,
+    "manualOnly": 1
+  },
+  "req-005": {
+    "testCaseFile": "tc-req-005.md",
+    "testCaseCount": 11,
+    "happyPaths": 3,
+    "edgeCases": 4,
+    "negativeCases": 4,
+    "q9Supplement": 3,
+    "automatable": 11,
+    "manualOnly": 0
+  },
+  "req-006": {
+    "testCaseFile": "tc-req-006.md",
+    "testCaseCount": 8,
+    "happyPaths": 2,
+    "edgeCases": 3,
+    "negativeCases": 3,
+    "automatable": 7,
+    "manualOnly": 1
+  },
+  "req-007": {
+    "testCaseFile": "tc-req-007.md",
+    "testCaseCount": 10,
+    "happyPaths": 2,
+    "edgeCases": 3,
+    "negativeCases": 3,
+    "q9Supplement": 2,
+    "automatable": 10,
+    "manualOnly": 0
+  },
+  "req-008": {
+    "testCaseFile": "tc-req-008.md",
+    "testCaseCount": 9,
+    "happyPaths": 2,
+    "edgeCases": 3,
+    "negativeCases": 2,
+    "contractTests": 2,
+    "automatable": 9,
+    "manualOnly": 0
+  }
+}
